@@ -44,8 +44,12 @@ const (
 	// caches at or above are time-sensitive
 	// (a "not found" tail or a recent card page may change),
 	// caches below are trusted indefinitely.
-	latestKnownCardID     = 23902
-	latestKnownRushCardID = 24004
+	latestKnownCardID     = 24325
+	latestKnownRushCardID = 24477
+	// Lowering these values can help "force" no-cache for a new card range,
+	// or if you want to refresh old cards' prints in a new pack, delete the selected html_cache.
+	//latestKnownCardID     = 23000
+	//latestKnownRushCardID = 24000
 
 	isIncludingCardPassword = true // 3rd-party data ygocdb.com
 

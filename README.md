@@ -45,24 +45,24 @@ Standard (TCG / OCG) and Rush Duel cards across en, ja, ko locales, plus every
 Konami set and print. Schema lives in
 [`init_schema.sql`](pkg/driver/sqlite/init_schema.sql).
 
-Contents from the 2026-11-04 crawl
+Contents from the 2026-12-22 crawl
 (numbers printed by `go run cmd/read-yugiohdb-stats/read_yugiohdb_stats.go`,
 update them after each refresh):
 
 | Table                                           | Rows    | Notes                                                                                                                       |
 |-------------------------------------------------|---------|-----------------------------------------------------------------------------------------------------------------------------|
-| `cards`                                         | 14,386  | Standard cards (TCG / OCG / Master Duel)                                                                                    |
-| `cards_rush`                                    | 3,194   | Rush Duel / Duel Links cards                                                                                                |
-| `card_texts`                                    | 48,446  | per-locale name and effect (ja: 17,580 / ko: 16,847 / en: 14,019)                                                           |
-| `card_passwords`                                | 14,379  | 8-digit passwords from ygocdb.com (Konami's DB does not expose this)                                                        |
-| `sets`                                          | 1,589   | every Konami set across all locales                                                                                         |
-| `set_cards`                                     | 127,097 | every print of every card; PK is composite (`card_set_code`, `rarity_code`) so one print can be listed at multiple rarities |
+| `cards`                                         | 14,448  | Standard cards (TCG / OCG / Master Duel)                                                                                    |
+| `cards_rush`                                    | 3,265   | Rush Duel / Duel Links cards                                                                                                |
+| `card_texts`                                    | 48,674  | per-locale name and effect (ja: 17,713 / ko: 16,888 / en: 14,073)                                                           |
+| `card_passwords`                                | 14,444  | 8-digit passwords from ygocdb.com (Konami's DB does not expose this)                                                        |
+| `sets`                                          | 1,598   | every Konami set across all locales                                                                                         |
+| `set_cards`                                     | 127,620 | every print of every card; PK is composite (`card_set_code`, `rarity_code`) so one print can be listed at multiple rarities |
 | `rarities`                                      | 49      | canonical rarity_code → localized rarity name lookup, seeded by `cmd/aggregate-type-attr-rarity`                            |
 | `monster_types`, `monster_types_rush`           | 26 + 29 | enum to localized text (e.g. Dragon → ドラゴン族 / 드래곤족)                                                                         |
 | `monster_attributes`, `monster_attributes_rush` | 7 + 6   | enum to localized text (e.g. LIGHT → 光属性 / 빛)                                                                               |
 
-Of the 14,386 Standard cards, 99.7% have a YGOCDB password match. Rush cards
-do not, since YGOCDB only tracks Standard. 351 cards are flagged as
+Of the 14,448 Standard cards, 99.7% have a YGOCDB password match. Rush cards
+do not, since YGOCDB only tracks Standard. 357 cards are flagged as
 Special-Summon-only (Nomi / Semi-Nomi monsters).
 
 To refresh:
@@ -78,7 +78,10 @@ and writes the human-readable files `data/yugioh_cards.csv`, `data/yugioh_cards.
 and `data/yugioh_sets.csv`.
 
 The crawler caches every Konami HTML page under `data/html_cache/`
-(gitignored), so re-runs do not re-hit Konami's servers.
+(gitignored). Pages of older cards are reused indefinitely,
+pages of the newest cards are downloaded again after 7 days.
+To pick up reprints of older cards in a new set,
+delete those cards' cached pages before the crawl.
 
 Two read-only commands query the DB without the `sqlite3` CLI:
 
