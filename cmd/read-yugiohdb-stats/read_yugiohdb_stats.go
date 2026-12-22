@@ -108,19 +108,30 @@ func main() {
 	}
 
 	fmt.Println("\n--- distinct attribute values in cards_rush ---")
-	rows3, err := db.Query(`SELECT attribute, COUNT(*) as n FROM cards_rush GROUP BY attribute ORDER BY n DESC`)
+	// Grouping by isSpellTrap too keeps a monster with an empty attribute (a parser miss)
+	// on its own line, instead of hiding it in the Spell/Trap count.
+	rows3, err := db.Query(`
+		SELECT attribute, card_type IN ('Spell', 'Trap') AS is_spell_trap, COUNT(*) AS n
+		FROM cards_rush
+		GROUP BY attribute, is_spell_trap
+		ORDER BY n DESC`)
 	if err != nil {
 		log.Fatalf("error querying cards_rush attributes: %v", err)
 	}
 	defer rows3.Close()
 	for rows3.Next() {
 		var attr string
+		var isSpellTrap bool
 		var n int
-		if err := rows3.Scan(&attr, &n); err != nil {
+		if err := rows3.Scan(&attr, &isSpellTrap, &n); err != nil {
 			log.Printf("error rows.Scan: %v", err)
 			continue
 		}
-		fmt.Printf("  attribute=%-24q  count=%d\n", attr, n)
+		label := fmt.Sprintf("%q", attr)
+		if isSpellTrap {
+			label += " (Spell/Trap)"
+		}
+		fmt.Printf("  attribute=%-24s  count=%d\n", label, n)
 	}
 
 	fmt.Println("\n--- sample card_texts JA (name_katakana inspection) ---")
