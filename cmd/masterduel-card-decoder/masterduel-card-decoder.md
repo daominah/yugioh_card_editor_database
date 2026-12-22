@@ -20,6 +20,10 @@ using `data/yugioh.db` to pick the guess that leaves the fewest candidates.
 Stats: Attribute, Frame, Type, Level, ATK, DEF.
 Goal: each guess **leaves as few candidates** as possible, whatever the game reports.
 
+- Start of a session (once, not every round): **ask the player whether
+  the new cards in `excludedCandidates` are in the game now**,
+  listing their names and first release dates.
+  Comment out those that are: the game adds new cards over time.
 - Candidates: monsters in `data/yugioh.db` with **every confirmed value**
   and **none of the excluded values** (unmatched guesses pile up).
 - Rank: rate each candidate by **how well it splits the rest**,
@@ -38,8 +42,12 @@ Goal: each guess **leaves as few candidates** as possible, whatever the game rep
   When the player names a card the game lacks, add it to `excludedCandidates`,
   with its first release date as a comment.
 - Notes: after each guess or hint, **record the round**
-  in `cmd/masterduel-card-decoder/tmp-masterduel-round.md` as in the example below.
-  Delete the file when the player says the round is won.
+  in `cmd/masterduel-card-decoder/tmp-masterduel-round-{startDatetime}.md`
+  as in the example below.
+  - `{startDatetime}` is the local time the round starts,
+    formatted `YYYYMMDDTHHMM`, e.g. `20261222T2018`.
+  - One file per round: a new round starts a new file.
+  - When the player says the round is won, record the winning guess and keep the file.
 
 ## Query candidates
 

@@ -24,25 +24,28 @@ import (
 // Use UndefinedBattleStat for an ATK or DEF of "?".
 var (
 	confirmed = Filter{
-		Attributes:      []konami.MonsterAttribute{konami.DARK},
-		Frames:          []CardFrame{Effect},
-		FrameIsPendulum: Yes,
-		Types:           []konami.MonsterType{konami.Wyrm},
-		Levels:          []int{4},
+		Attributes: []konami.MonsterAttribute{konami.DARK},
+		Types:      []konami.MonsterType{konami.Dragon},
+		Levels:     []int{8},
 	}
 	excluded = Filter{
-		ATKs: []int{1800},
-		DEFs: []int{1000},
+		Frames: []CardFrame{Effect},
+		ATKs:   []int{2800},
+		DEFs:   []int{2500},
 	}
 	// excludedCandidates drops cards the game lacks (usually new cards).
 	// The filter uses only the card ID key; the English name is for a human double check.
 	// Each comment is the card's first release date.
+	// The game adds new cards over time, so once at the start of a session (not every round),
+	// ask the player whether the new cards below are in the game now, and comment out those that are.
 	excludedCandidates = map[int]string{
 		10112: "Holactie the Creator of Light",  // 2011-12-10
 		14367: "Exodia, the Legendary Defender", // 2019-02-09
-		22952: "Celtic Mystic",                  // 2026-04-25
-		22963: "Emi Blitzclique",                // 2026-04-25
-		23359: "D-HERO ドレッドノートガイ",               // 2026-07-18
+		//22952: "Celtic Mystic",                  // 2026-04-25
+		//22963: "Emi Blitzclique",                // 2026-04-25
+		23359: "D-HERO ドレッドノートガイ", // 2026-07-18
+		24304: "煉獄龍 オーガ・ドラグーン・零式", // 2026-12-19
+		24323: "四次元竜クレイデス",        // 2026-12-19
 	}
 )
 
