@@ -43,9 +43,14 @@ var (
 		14367: "Exodia, the Legendary Defender", // 2019-02-09
 		//22952: "Celtic Mystic",                  // 2026-04-25
 		//22963: "Emi Blitzclique",                // 2026-04-25
-		23359: "D-HERO ドレッドノートガイ", // 2026-07-18
-		24304: "煉獄龍 オーガ・ドラグーン・零式", // 2026-12-19
-		24323: "四次元竜クレイデス",        // 2026-12-19
+		23359: "D-HERO ドレッドノートガイ",                              // 2026-07-18
+		23324: "Alligator's Dragon Knight",                     // 2026-07-18
+		23333: "Yoa the Plague Ashtra",                         // 2026-07-18
+		23341: "Ars Magna the Corruption and the Purification", // 2026-07-18
+		23349: "The Great Gallant Bandit",                      // 2026-07-18
+		23546: "Sharna, the Blade of Raise Moon",               // 2026-09-05
+		24304: "煉獄龍 オーガ・ドラグーン・零式",                              // 2026-12-19
+		24323: "四次元竜クレイデス",                                     // 2026-12-19
 	}
 )
 
