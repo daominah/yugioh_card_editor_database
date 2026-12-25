@@ -62,6 +62,11 @@ Record that as `Frames: []CardFrame{Effect}` plus `FrameIsPendulum: Yes` in `con
 or `No` for a frame revealed without Pendulum.
 The database matches: Pendulum monsters keep their base `card_subtype` with `is_pendulum = 1`.
 
+Link monsters have no DEF, stored as 0 in the database:
+the script shows it as `-` and keeps it apart from DEF 0,
+so **a DEF 0 guess reported as unmatched keeps the Link monsters**.
+Use `LinkNoDEF` to confirm or exclude it.
+
 ## Rank next guesses
 
 Try each candidate as the guess against each candidate as the hidden monster,

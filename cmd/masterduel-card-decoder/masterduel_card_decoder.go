@@ -21,17 +21,21 @@ import (
 
 // Inputs (edit for each guess).
 // confirmed holds at most 1 value per stat; excluded piles up the unmatched values.
-// Use UndefinedBattleStat for an ATK or DEF of "?".
+// Use UndefinedBattleStat for an ATK or DEF of "?", LinkNoDEF for the DEF of a Link monster.
 var (
 	confirmed = Filter{
-		Attributes: []konami.MonsterAttribute{konami.DARK},
-		Types:      []konami.MonsterType{konami.Dragon},
-		Levels:     []int{8},
+		Attributes: []konami.MonsterAttribute{konami.EARTH},
+		Frames:     []CardFrame{Link},
+		Types:      []konami.MonsterType{konami.Insect},
+		Levels:     []int{2},
+		DEFs:       []int{LinkNoDEF},
 	}
 	excluded = Filter{
-		Frames: []CardFrame{Effect},
-		ATKs:   []int{2800},
-		DEFs:   []int{2500},
+		Attributes: []konami.MonsterAttribute{konami.DARK, konami.LIGHT},
+		Frames:     []CardFrame{Effect},
+		Types:      []konami.MonsterType{konami.Spellcaster, konami.Cyberse},
+		ATKs:       []int{500, 2000, 1000},
+		DEFs:       []int{0},
 	}
 	// excludedCandidates drops cards the game lacks (usually new cards).
 	// The filter uses only the card ID key; the English name is for a human double check.
@@ -147,6 +151,9 @@ func readMonsters(db *sql.DB) ([]Monster, error) {
 		if defStr == "?" {
 			def = UndefinedBattleStat
 		}
+		if defStr == "-" {
+			def = LinkNoDEF
+		}
 		m.Stats = map[Stat]string{
 			Attribute: attribute,
 			Frame:     strings.TrimPrefix(subtype, "Monster"),
@@ -166,6 +173,9 @@ func readMonsters(db *sql.DB) ([]Monster, error) {
 func formatBattleStat(value int) string {
 	if value == UndefinedBattleStat {
 		return "?"
+	}
+	if value == LinkNoDEF {
+		return "-"
 	}
 	return strconv.Itoa(value)
 }
@@ -450,6 +460,11 @@ const (
 // The value is not unknown but defined by the card's effect,
 // and counts as 0 wherever that effect does not apply.
 const UndefinedBattleStat = -1
+
+// LinkNoDEF stands for the missing DEF of a Link monster, stored as 0 in the database.
+// The game does not match it with DEF 0:
+// a DEF 0 guess reported as unmatched keeps the Link monsters.
+const LinkNoDEF = -2
 
 // TriBool is a yes or no answer that may not be known yet.
 type TriBool string
