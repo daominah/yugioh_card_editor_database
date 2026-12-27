@@ -309,6 +309,42 @@ func (db *DB) UpsertSetCards(prints []konami.CardPrint) error {
 	return nil
 }
 
+// UpsertCardAltArts writes which print carries which art in a single transaction.
+// Every column is part of the primary key, so an existing row is left as is.
+func (db *DB) UpsertCardAltArts(prints []konami.CardPrint) error {
+	if len(prints) == 0 {
+		return nil
+	}
+	tx, err := db.sql.Begin()
+	if err != nil {
+		return fmt.Errorf("error db.Begin: %w", err)
+	}
+	defer tx.Rollback()
+	stmt, err := tx.Prepare(`
+        INSERT INTO card_alt_arts
+            ( card_id,  alt_art,  card_set_code,  rarity_code)
+        VALUES
+            (?, ?, ?, ?)
+        ON CONFLICT (card_id, alt_art, card_set_code, rarity_code)
+            DO NOTHING`)
+	if err != nil {
+		return fmt.Errorf("error tx.Prepare: %w", err)
+	}
+	defer stmt.Close()
+	for _, p := range prints {
+		if p.Position == "" || p.AltArt == "" {
+			continue
+		}
+		if _, err := stmt.Exec(string(p.CardID), p.AltArt, p.Position, p.RarityCode); err != nil {
+			return fmt.Errorf("error stmt.Exec %v %v %v: %w", p.CardID, p.AltArt, p.Position, err)
+		}
+	}
+	if err := tx.Commit(); err != nil {
+		return fmt.Errorf("error tx.Commit: %w", err)
+	}
+	return nil
+}
+
 func boolToInt(b bool) int {
 	if b {
 		return 1

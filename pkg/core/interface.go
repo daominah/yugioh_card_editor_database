@@ -22,6 +22,9 @@ type Database interface {
 	UpsertCardText(cardID, lang string, t konami.CardLocaleText) error
 	UpsertSet(set konami.KonamiSet) error
 	UpsertSetCards(prints []konami.CardPrint) error
+	// UpsertCardAltArts saves which print carries which art.
+	// The caller passes only cards having an alternate art (konami.FilterAltArtPrints).
+	UpsertCardAltArts(prints []konami.CardPrint) error
 }
 
 // DatabaseAggregate is the data source/sink contract for Aggregate. It

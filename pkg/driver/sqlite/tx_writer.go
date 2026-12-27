@@ -236,3 +236,31 @@ func (w *TxWriter) UpsertSetCards(prints []konami.CardPrint) error {
 	}
 	return nil
 }
+
+func (w *TxWriter) UpsertCardAltArts(prints []konami.CardPrint) error {
+	if len(prints) == 0 {
+		return nil
+	}
+	// Snapshot the slice: caller may mutate after returning.
+	snapshot := append([]konami.CardPrint(nil), prints...)
+	w.ops <- func() error {
+		for _, p := range snapshot {
+			if p.Position == "" || p.AltArt == "" {
+				continue
+			}
+			if _, err := w.tx.Exec(`
+                INSERT INTO card_alt_arts
+                    ( card_id,  alt_art,  card_set_code,  rarity_code)
+                VALUES
+                    (?, ?, ?, ?)
+                ON CONFLICT (card_id, alt_art, card_set_code, rarity_code)
+                    DO NOTHING`,
+				string(p.CardID), p.AltArt, p.Position, p.RarityCode,
+			); err != nil {
+				return fmt.Errorf("UpsertCardAltArts %v %v %v: %w", p.CardID, p.AltArt, p.Position, err)
+			}
+		}
+		return nil
+	}
+	return nil
+}

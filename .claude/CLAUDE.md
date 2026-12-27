@@ -24,7 +24,7 @@
 - To dump every stored field of one card, run
   `go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go <card_id>`.
   It joins `cards` (or `cards_rush`), `card_texts`, `card_passwords`,
-  `set_cards`, `sets`, and `rarities`.
+  `set_cards`, `card_alt_arts`, `sets`, and `rarities`.
 - Both commands are read-only: they run `SELECT` statements and never write.
 - `data/yugioh.db` can be safely deleted and re-created by running
   `go run cmd/crawl-konami-db-full/crawl_konami_db_full.go`,

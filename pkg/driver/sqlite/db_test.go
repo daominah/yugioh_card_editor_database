@@ -456,3 +456,75 @@ func openRealDB(t *testing.T) *DB {
 	t.Cleanup(func() { db.Close() })
 	return db
 }
+
+func TestUpsertCardAltArts(t *testing.T) {
+	// GIVEN one card number and rarity sold with two different arts
+	prints := []konami.CardPrint{
+		{CardID: "4766", Position: "QCAC-JP019", RarityCode: "SE", AltArt: "alt1"},
+		{CardID: "4766", Position: "QCAC-JP019", RarityCode: "SE", AltArt: "alt6"},
+		{CardID: "4766", Position: "HC01-JP003", RarityCode: "UR", AltArt: "alt6"},
+	}
+
+	checkSaved := func(t *testing.T, db *DB) {
+		// THEN the number of alternate arts of the card is known
+		var count int
+		err := db.sql.QueryRow(`
+            SELECT COUNT(DISTINCT alt_art)
+            FROM card_alt_arts
+            WHERE card_id = ?
+                AND alt_art != 'alt1'`, 4766).Scan(&count)
+		if err != nil {
+			t.Fatalf("error SELECT count: %v", err)
+		}
+		if count != 1 {
+			t.Errorf("alternate arts got %v, want 1", count)
+		}
+
+		// THEN the prints to look for to obtain one art are known, once each
+		var codes string
+		err = db.sql.QueryRow(`
+            SELECT GROUP_CONCAT(card_set_code, ' ')
+            FROM (
+                SELECT card_set_code
+                FROM card_alt_arts
+                WHERE card_id = ?
+                    AND alt_art = ?
+                ORDER BY card_set_code
+            )`, 4766, "alt6").Scan(&codes)
+		if err != nil {
+			t.Fatalf("error SELECT card_set_code: %v", err)
+		}
+		if codes != "HC01-JP003 QCAC-JP019" {
+			t.Errorf("alt6 prints got %q, want %q", codes, "HC01-JP003 QCAC-JP019")
+		}
+	}
+
+	t.Run("direct write", func(t *testing.T) {
+		db := openTestDB(t)
+		// WHEN saving the prints twice
+		for range 2 {
+			if err := db.UpsertCardAltArts(prints); err != nil {
+				t.Fatalf("error UpsertCardAltArts: %v", err)
+			}
+		}
+		checkSaved(t, db)
+	})
+
+	t.Run("bulk crawl write", func(t *testing.T) {
+		db := openTestDB(t)
+		writer, err := db.BeginTxWriter()
+		if err != nil {
+			t.Fatalf("error BeginTxWriter: %v", err)
+		}
+		// WHEN saving the prints twice
+		for range 2 {
+			if err := writer.UpsertCardAltArts(prints); err != nil {
+				t.Fatalf("error UpsertCardAltArts: %v", err)
+			}
+		}
+		if err := writer.Commit(); err != nil {
+			t.Fatalf("error Commit: %v", err)
+		}
+		checkSaved(t, db)
+	})
+}

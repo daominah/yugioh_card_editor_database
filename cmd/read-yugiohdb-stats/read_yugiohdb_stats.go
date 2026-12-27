@@ -51,6 +51,8 @@ func main() {
 		{"card_passwords matched to cards", "SELECT COUNT(DISTINCT card_id) FROM card_passwords WHERE card_id IN (SELECT card_id FROM cards)"},
 		{"sets total", "SELECT COUNT(*) FROM sets"},
 		{"set_cards total", "SELECT COUNT(*) FROM set_cards"},
+		{"card_alt_arts total", "SELECT COUNT(*) FROM card_alt_arts"},
+		{"card_alt_arts cards", "SELECT COUNT(DISTINCT card_id) FROM card_alt_arts"},
 		{"rarities total", "SELECT COUNT(*) FROM rarities"},
 		{"monster_types total", "SELECT COUNT(*) FROM monster_types"},
 		{"monster_types_rush total", "SELECT COUNT(*) FROM monster_types_rush"},
@@ -309,6 +311,12 @@ func main() {
 		{"set_cards.release_date=''", "SELECT COUNT(*) FROM set_cards WHERE release_date = ''"},
 		{"set_cards orphan set_code (no sets row)",
 			"SELECT COUNT(*) FROM set_cards sc LEFT JOIN sets s ON s.set_code = sc.set_code WHERE s.set_code IS NULL"},
+
+		// card_alt_arts: every row is a print, so it must have a set_cards row
+		{"card_alt_arts orphan print (no set_cards row)",
+			`SELECT COUNT(*) FROM card_alt_arts a LEFT JOIN set_cards sc
+                 ON sc.card_set_code = a.card_set_code AND sc.rarity_code = a.rarity_code
+             WHERE sc.card_set_code IS NULL`},
 
 		// card_passwords: every row should have a non-empty 8-digit password
 		{"card_passwords.password=''", "SELECT COUNT(*) FROM card_passwords WHERE password = ''"},
