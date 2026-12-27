@@ -70,3 +70,18 @@
   when Konami had not published its rarities yet.
 - Rush Duel empty `card_subtype` (19 rows) was a parser bug, fixed:
   Fusion, Ritual and Union species tokens are katakana or Hangul on Rush pages.
+
+# Accepted Findings
+
+The owner reviewed these known gaps and accepted them: do not raise them again in reviews.
+
+- **Cards released in English first have no `cards` row** (37 cards on the 2026-12-22 crawl):
+  the crawl saves card stats only from JA pages,
+  so these cards have only `card_texts`, `set_cards` and `card_alt_arts` rows,
+  and `cmd/read-yugiohdb-by-cardid` stops with an error for them.
+  This heals itself: the row appears once Konami adds the card's JA page.
+- **Two different cards can share a card number and rarity**
+  (e.g. `DL1-002` `SR`: Axe of Despair and Buster Blader),
+  and `set_cards` keeps only the first one crawled.
+  This is very rare, probably a mistake on Konami's side:
+  nobody wants the same card number on different cards.
