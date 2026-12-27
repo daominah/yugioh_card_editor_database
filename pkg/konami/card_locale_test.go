@@ -2,6 +2,8 @@ package konami
 
 import (
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -145,4 +147,103 @@ func TestDedupCardPrints(t *testing.T) {
 			}
 		}
 	})
+}
+
+func TestParseCardPrints_AltArt(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		pageHTML []byte
+		// number of prints per art
+		want map[string]int
+	}{
+		// GIVEN the Blue-Eyes White Dragon page in each language,
+		// where some arts were released in only some languages
+		{name: "ja", pageHTML: test_konami_ja_4007, want: map[string]int{
+			"alt1": 21, "alt2": 8, "alt3": 18, "alt4": 5, "alt5": 1, "alt6": 1, "alt7": 1,
+			"alt8": 8, "alt9": 3, "alt10": 1, "alt11": 1, "alt12": 1, "alt13": 1, "alt14": 1,
+			"alt15": 1, "alt17": 3, "alt18": 3, "alt19": 3,
+		}},
+		{name: "en", pageHTML: test_konami_4007, want: map[string]int{
+			"alt1": 14, "alt2": 20, "alt3": 24, "alt4": 5, "alt5": 1, "alt6": 2,
+			"alt8": 9, "alt9": 3, "alt14": 1, "alt16": 2, "alt17": 2,
+		}},
+		{name: "ko", pageHTML: test_konami_ko_4007, want: map[string]int{
+			"alt1": 12, "alt2": 4, "alt3": 11, "alt4": 4, "alt5": 1,
+			"alt8": 9, "alt9": 3, "alt14": 1, "alt17": 3,
+		}},
+	} {
+		// WHEN reading the prints of the page
+		got := make(map[string]int)
+		for _, p := range ParseCardPrints(c.pageHTML, "4007") {
+			got[p.AltArt]++
+		}
+
+		// THEN every print with a card number tells which art it carries
+		if !reflect.DeepEqual(got, c.want) {
+			t.Errorf("%v prints per art got %v, want %v", c.name, got, c.want)
+		}
+	}
+}
+
+func TestParseCardPrints_NoArtNumber(t *testing.T) {
+	// GIVEN a page whose print does not say which art it carries
+	page := []byte(`<div id="update_list"><div class="t_row">
+		<div class="card_number">LOB-001</div></div></div>`)
+
+	// WHEN reading the prints of the page
+	prints := ParseCardPrints(page, "4007")
+
+	// THEN the print is kept, with an unknown art instead of the default one
+	if len(prints) != 1 {
+		t.Fatalf("prints count got %v, want 1", len(prints))
+	}
+	if prints[0].Position != "LOB-001" || prints[0].AltArt != "" {
+		t.Errorf("got card number %q art %q, want LOB-001 with empty art",
+			prints[0].Position, prints[0].AltArt)
+	}
+}
+
+func TestFilterAltArtPrints(t *testing.T) {
+	// GIVEN a card whose prints carry several arts,
+	// one card number and rarity carrying two of them
+	magicianGirl := []CardPrint{
+		{CardID: "4766", Position: "QCAC-JP019", RarityCode: "SE", AltArt: "alt6"},
+		{CardID: "4766", Position: "QCAC-JP019", RarityCode: "SE", AltArt: "alt1"},
+		{CardID: "4766", Position: "RA03-EN123", RarityCode: "QCSE", AltArt: "alt10"},
+		{CardID: "4766", Position: "RA03-EN123", RarityCode: "QCSE", AltArt: "alt2"},
+		// GIVEN the same print listed again, for a bonus pack
+		{CardID: "4766", Position: "QCAC-JP019", RarityCode: "SE", AltArt: "alt6", SetName: "bonus pack"},
+		// GIVEN a print without a card number
+		{CardID: "4766", Position: "", RarityCode: "N", AltArt: "alt7"},
+	}
+	// GIVEN a card printed only with its default art
+	singleArt := []CardPrint{
+		{CardID: "17403", Position: "POTE-JP001", RarityCode: "SR", AltArt: "alt1"},
+		{CardID: "17403", Position: "POTE-JP001", RarityCode: "SE", AltArt: "alt1"},
+	}
+	// GIVEN a card whose alternate art was released in only one language
+	koreanOnly := []CardPrint{
+		{CardID: "4007", Position: "LOB-JP001", RarityCode: "UR", AltArt: "alt1"},
+		{CardID: "4007", Position: "XXX-KR001", RarityCode: "UR", AltArt: "alt3"},
+	}
+
+	// WHEN choosing the prints to save
+	var got []string
+	for _, p := range FilterAltArtPrints(slices.Concat(magicianGirl, singleArt, koreanOnly)) {
+		got = append(got, strings.Join([]string{string(p.CardID), p.AltArt, p.Position, p.RarityCode}, " "))
+	}
+
+	// THEN only cards with an alternate art are kept, with their default art prints,
+	// once each, in card and art order
+	want := []string{
+		"4007 alt1 LOB-JP001 UR",
+		"4007 alt3 XXX-KR001 UR",
+		"4766 alt1 QCAC-JP019 SE",
+		"4766 alt2 RA03-EN123 QCSE",
+		"4766 alt6 QCAC-JP019 SE",
+		"4766 alt10 RA03-EN123 QCSE",
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("got %q, want %q", got, want)
+	}
 }

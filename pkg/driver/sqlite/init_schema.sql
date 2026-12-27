@@ -116,6 +116,26 @@ CREATE TABLE IF NOT EXISTS set_cards
     PRIMARY KEY (card_set_code, rarity_code)
 );
 
+-- Which print carries which art, only for cards that have an alternate art:
+-- a card without rows here has a single art.
+-- A card with rows has all its prints that have a card number listed,
+-- including those with the default art.
+-- Konami lists some old prints without a card number, they are skipped here as in set_cards.
+-- One (card_set_code, rarity_code) can carry several arts
+-- (e.g. "RA03-EN123" "QCSE" of Dark Magician Girl), so this cannot be a set_cards column.
+-- Join set_cards on (card_set_code, rarity_code) for the set, rarity name and release date.
+-- Rush Duel numbers from 101 up appear only on "ORR" (Over Rush Rare) and "FOR" prints:
+-- Konami numbers the image of these rarities separately.
+-- A few Rush Duel cards have only such prints, so they have no "alt1" row.
+CREATE TABLE IF NOT EXISTS card_alt_arts
+(
+    card_id       INTEGER NOT NULL,
+    alt_art       TEXT    NOT NULL,            -- "alt{n}", n is Konami's art number of the card, "alt1" is the default art, numbers can have gaps
+    card_set_code TEXT    NOT NULL,            -- full card number, e.g. "QCAC-JP019"
+    rarity_code   TEXT    NOT NULL DEFAULT '', -- short code, e.g. "SE"
+    PRIMARY KEY (card_id, alt_art, card_set_code, rarity_code)
+);
+
 -- Canonical rarity lookup, one row per rarity_code. Per-language columns are
 -- needed because rarity_name varies across game languages (unlike attribute
 -- or monster_type, which share canonical enum codes across languages).

@@ -1,7 +1,9 @@
 package konami
 
 import (
+	"cmp"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/mywrap/textproc"
@@ -16,6 +18,10 @@ type CardPrint struct {
 	SetName    string // e.g. "Legend of Blue-Eyes White Dragon"
 	RarityCode string // short code, e.g. "UL", "SE"
 	RarityName string // full name, e.g. "Ultimate Rare"
+	// AltArt is "alt{n}", n is Konami's number of the art on this print,
+	// shared by all languages. "alt1" is the default art.
+	// Empty if the page does not say which art the print has.
+	AltArt string
 }
 
 // SetCode extracts the set abbreviation from Position by taking the prefix
@@ -65,6 +71,42 @@ func DedupCardPrints(prints []CardPrint) []CardPrint {
 		}
 	}
 	return out
+}
+
+// DefaultAltArt is the CardPrint.AltArt of a card's original art.
+const DefaultAltArt = "alt1"
+
+// FilterAltArtPrints keeps the prints of cards having at least one art
+// other than DefaultAltArt, including the default art prints of those cards.
+// Prints must cover every language, because an art can be released in only one.
+// They must not go through DedupCardPrints first:
+// one card number and rarity can carry several arts, which it collapses.
+// The result has no duplicates and is sorted by card, art, card number, rarity.
+func FilterAltArtPrints(prints []CardPrint) []CardPrint {
+	hasAltArt := make(map[CardID]bool)
+	for _, p := range prints {
+		if p.Position != "" && p.AltArt != "" && p.AltArt != DefaultAltArt {
+			hasAltArt[p.CardID] = true
+		}
+	}
+	var ret []CardPrint
+	for _, p := range prints {
+		if p.Position != "" && p.AltArt != "" && hasAltArt[p.CardID] {
+			ret = append(ret, p)
+		}
+	}
+	compare := func(a, b CardPrint) int {
+		return cmp.Or(
+			cmp.Compare(a.CardID.Int(), b.CardID.Int()),
+			// shorter first puts "alt2" before "alt10"
+			cmp.Compare(len(a.AltArt), len(b.AltArt)),
+			cmp.Compare(a.AltArt, b.AltArt),
+			cmp.Compare(a.Position, b.Position),
+			cmp.Compare(a.RarityCode, b.RarityCode),
+		)
+	}
+	slices.SortStableFunc(ret, compare)
+	return slices.CompactFunc(ret, func(a, b CardPrint) bool { return compare(a, b) == 0 })
 }
 
 // CardLocaleText holds locale-specific text for one card in one language.
@@ -141,9 +183,30 @@ func parseCardPrintsFromNode(root *html.Node, cardID CardID) []CardPrint {
 			SetName:    setName,
 			RarityCode: rarityCode,
 			RarityName: rarityName,
+			AltArt:     parseAltArt(row),
 		})
 	}
 	return prints
+}
+
+// parseAltArt reads the art number from the print row's class "pack_iid_{n}",
+// which the page uses to show the matching card image.
+func parseAltArt(row *html.Node) string {
+	for _, attr := range row.Attr {
+		if attr.Key != "class" {
+			continue
+		}
+		for _, class := range strings.Fields(attr.Val) {
+			number, isFound := strings.CutPrefix(class, "pack_iid_")
+			if !isFound {
+				continue
+			}
+			if n, err := strconv.Atoi(number); err == nil {
+				return "alt" + strconv.Itoa(n)
+			}
+		}
+	}
+	return ""
 }
 
 // ParseCardLocaleText extracts locale-specific name and effect text from a

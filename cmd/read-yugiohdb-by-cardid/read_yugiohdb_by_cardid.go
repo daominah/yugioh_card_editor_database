@@ -15,7 +15,7 @@ import (
 )
 
 // Inputs (edit for each run, or pass the card ID as the first command line argument):
-const defaultCardID = 19375
+const defaultCardID = 4007
 
 func main() {
 	cardID := defaultCardID
@@ -50,6 +50,9 @@ func main() {
 	}
 	if err := printSetCards(db, cardID); err != nil {
 		log.Fatalf("error printSetCards: %v", err)
+	}
+	if err := printCardAltArts(db, cardID); err != nil {
+		log.Fatalf("error printCardAltArts: %v", err)
 	}
 }
 
@@ -128,6 +131,34 @@ func printSetCards(db *sql.DB, cardID int) error {
 		return nil
 	}
 	printSection(fmt.Sprintf("set_cards (%d prints)", len(rows)))
+	printTable(rows)
+	return nil
+}
+
+// printCardAltArts prints which set each art of the card can be obtained from.
+// Only cards having an alternate art have rows.
+func printCardAltArts(db *sql.DB, cardID int) error {
+	rows, err := queryRows(db, `
+        SELECT a.alt_art, a.card_set_code, a.rarity_code, sc.release_date,
+               COALESCE(NULLIF(s.name_en, ''), NULLIF(s.name_ja, ''), NULLIF(s.name_ko, ''), '') AS set_name
+        FROM card_alt_arts a
+        LEFT JOIN set_cards sc ON sc.card_set_code = a.card_set_code
+            AND sc.rarity_code = a.rarity_code
+        LEFT JOIN sets s ON s.set_code = sc.set_code
+        WHERE a.card_id = ?
+        ORDER BY CAST(SUBSTR(a.alt_art, 4) AS INTEGER), sc.release_date, a.card_set_code, a.rarity_code`, cardID)
+	if err != nil {
+		return fmt.Errorf("error queryRows card_alt_arts: %w", err)
+	}
+	if len(rows) == 0 {
+		printSection("card_alt_arts (no row, the card has a single art)")
+		return nil
+	}
+	arts := make(map[string]bool)
+	for _, row := range rows {
+		arts[row.value("alt_art")] = true
+	}
+	printSection(fmt.Sprintf("card_alt_arts (%d arts)", len(arts)))
 	printTable(rows)
 	return nil
 }
@@ -235,7 +266,7 @@ func queryRows(db *sql.DB, query string, args ...any) ([]dbRow, error) {
 		}
 		values := make([]string, len(columns))
 		for i, cell := range scanned {
-			// NULL only reaches here through the LEFT JOINs in printSetCards;
+			// NULL only reaches here through the LEFT JOINs in printSetCards and printCardAltArts;
 			// every table column is declared NOT NULL.
 			if nullable := cell.(*sql.NullString); nullable.Valid {
 				values[i] = nullable.String

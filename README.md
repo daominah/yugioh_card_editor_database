@@ -57,6 +57,7 @@ update them after each refresh):
 | `card_passwords`                                | 14,444  | 8-digit passwords from ygocdb.com (Konami's DB does not expose this)                                                        |
 | `sets`                                          | 1,598   | every Konami set across all locales                                                                                         |
 | `set_cards`                                     | 127,620 | every print of every card; PK is composite (`card_set_code`, `rarity_code`) so one print can be listed at multiple rarities |
+| `card_alt_arts`                                 | 17,412  | which print carries which art (`alt{n}`), only for the 1,092 cards with an alternate art (453 Standard, 639 Rush Duel)      |
 | `rarities`                                      | 49      | canonical rarity_code → localized rarity name lookup, seeded by `cmd/aggregate-type-attr-rarity`                            |
 | `monster_types`, `monster_types_rush`           | 26 + 29 | enum to localized text (e.g. Dragon → ドラゴン族 / 드래곤족)                                                                         |
 | `monster_attributes`, `monster_attributes_rush` | 7 + 6   | enum to localized text (e.g. LIGHT → 光属性 / 빛)                                                                               |
@@ -64,6 +65,33 @@ update them after each refresh):
 Of the 14,448 Standard cards, 99.7% have a YGOCDB password match. Rush cards
 do not, since YGOCDB only tracks Standard. 357 cards are flagged as
 Special-Summon-only (Nomi / Semi-Nomi monsters).
+
+The number `n` in `card_alt_arts` is Konami's own art number, `alt1` is the default art:
+
+- **Numbers can have gaps**, so count the distinct values instead of taking the largest.
+- **Rush Duel numbers from 101 up** appear only on Over Rush Rare (`ORR`) and `FOR` prints.
+  The count query below includes them, and they are the only alternates of 397 cards.
+  To leave them out, add `AND rarity_code NOT IN ('ORR', 'FOR')`.
+- **Prints without a card number are not listed**: Konami has some old ones, such as `EX` sets.
+- **Master Duel image IDs are separate**: Konami's pages do not have them,
+  they stay in `web/konami_data/alt_arts.js`.
+
+```sql
+-- how many alternate arts a card has
+SELECT COUNT(DISTINCT alt_art)
+FROM card_alt_arts
+WHERE card_id = 4766
+    AND alt_art != 'alt1';
+
+-- which sets have the art "alt6" of a card
+SELECT a.card_set_code, a.rarity_code, sc.set_code, sc.release_date
+FROM card_alt_arts a
+    JOIN set_cards sc ON sc.card_set_code = a.card_set_code
+        AND sc.rarity_code = a.rarity_code
+WHERE a.card_id = 4766
+    AND a.alt_art = 'alt6'
+ORDER BY sc.release_date;
+```
 
 To refresh:
 
@@ -90,7 +118,8 @@ Two read-only commands query the DB without the `sqlite3` CLI:
   Modify it freely to add one-off queries.
 - [`cmd/read-yugiohdb-by-cardid`](cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go)
   takes a card ID and dumps every stored field of that card,
-  joining `card_texts` for all locales, the password, and every print with its set and rarity:
+  joining `card_texts` for all locales, the password, every print with its set and rarity,
+  and which sets each alternate art can be obtained from:
 
 ```bash
 go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go 4007

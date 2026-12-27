@@ -110,6 +110,7 @@ func main() {
 	}
 
 	writeChosenSets(db)
+	writeCardAltArts(db)
 
 	if isIncludingCardPassword {
 		populateCardPasswords(db)
@@ -337,6 +338,8 @@ func crawlLocale(database core.Database, htmlCacheDir string,
 		if err := database.UpsertCardText(string(cardID), locale, text); err != nil {
 			log.Printf("error UpsertCardText cardID=%v locale=%v: %v", cardID, locale, err)
 		}
+		// Before the dedup, which collapses arts sharing a card number and rarity.
+		recordPrintArts(prints)
 		prints = konami.DedupCardPrints(prints)
 		for _, p := range prints {
 			if p.Position == "" {
@@ -681,6 +684,44 @@ func writeChosenSets(database core.Database) {
 		}
 	}
 	log.Printf("end write sets, count=%v", len(rows))
+}
+
+// Prints of every card in every locale, collected while crawling
+// and written by writeCardAltArts after every pass:
+// an alternate art can appear in only one locale,
+// so whether a card has any is known only at the end.
+var (
+	printArtsMu sync.Mutex
+	printArts   []konami.CardPrint
+)
+
+// recordPrintArts notes which art each print of one card page carries.
+func recordPrintArts(prints []konami.CardPrint) {
+	printArtsMu.Lock()
+	defer printArtsMu.Unlock()
+	printArts = append(printArts, prints...)
+}
+
+// writeCardAltArts writes the prints of the cards having an alternate art.
+func writeCardAltArts(database core.Database) {
+	printArtsMu.Lock()
+	defer printArtsMu.Unlock()
+	// Konami dropping the art number from its pages would otherwise
+	// look the same as no card having an alternate art.
+	missingCount := 0
+	for _, p := range printArts {
+		if p.AltArt == "" {
+			missingCount++
+		}
+	}
+	if missingCount > 0 {
+		log.Printf("warn: %v of %v prints have no art number", missingCount, len(printArts))
+	}
+	rows := konami.FilterAltArtPrints(printArts)
+	if err := database.UpsertCardAltArts(rows); err != nil {
+		log.Printf("error UpsertCardAltArts: %v", err)
+	}
+	log.Printf("end write card_alt_arts, count=%v", len(rows))
 }
 
 // cardsMissingNameEN holds the card IDs whose "ja" pass found no English name,
