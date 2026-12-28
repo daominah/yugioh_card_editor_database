@@ -2022,7 +2022,7 @@ function SearchCardDatabase(resetOffset = true) {
 		sendLog(logURLQuery)
 	}
 	// allow searching by a snake_case file name, e.g. "blue_eyes_white_dragon":
-	// no real card name contains "_", so it can only stand for a space
+	// no real card name contains "_", so treating it as a space breaks no other search
 	searchQuery = searchQuery.replace(/_/g, " ")
 
 	let searchResult = [] // []Card
