@@ -1,0 +1,40 @@
+{
+	"outputDir": "C:/Users/tungd/Downloads/refresh_blue_eyes_white_dragon_cards",
+	"cards": [
+		{
+			"name": "blue_eyes_white_dragon_4007_art01_rd",
+			"layout": "rushduel",
+			"art": "D:/syncthing/Master_Duel_art_full/upscayled_2048/blue_eyes_white_dragon_4007_art01_LB-01_up2048.png",
+			"sourceJson": "D:/syncthing/Master_Duel_art_full/yugioh_card_editor/card_json/blue_eyes_white_dragon_4007_art19_YAS3-JPP01.json",
+			"fields": {
+				"MiscKonamiSet": "LB-01",
+				"MiscKonamiCardID": "4007",
+				"MiscYear": "2000"
+			},
+			"oldPng": "D:/syncthing/Master_Duel_art_full/yugioh_card_editor/card_result/blue_eyes_white_dragon_4007_art01_rd.png"
+		},
+		{
+			"name": "blue_eyes_white_dragon_4007_art12_711D-JP001",
+			"layout": "standard",
+			"art": "D:/syncthing/Master_Duel_art_full/upscayled_2048/blue_eyes_white_dragon_4007_art12_711D-JP001_up2048.png",
+			"sourceJson": "D:/syncthing/Master_Duel_art_full/yugioh_card_editor/card_json/blue_eyes_white_dragon_4007_art19_YAS3-JPP01.json",
+			"fields": {
+				"MiscKonamiSet": "711D-JP001",
+				"MiscKonamiCardID": "4007 art12",
+				"MiscYear": "2024"
+			},
+			"oldPng": "D:/syncthing/Master_Duel_art_full/yugioh_card_editor/card_result/blue_eyes_white_dragon_4007_art12_711D-JP001.png"
+		},
+		{
+			"name": "blue_eyes_white_dragon_4007_art18_YAS3-JPP01",
+			"layout": "standard",
+			"art": "D:/syncthing/Master_Duel_art_full/upscayled_2048/blue_eyes_white_dragon_4007_art18_YAS3-JPP01.png",
+			"sourceJson": "D:/syncthing/Master_Duel_art_full/yugioh_card_editor/card_json/blue_eyes_white_dragon_4007_art19_YAS3-JPP01.json",
+			"fields": {
+				"MiscKonamiSet": "YAS3-JPP01",
+				"MiscKonamiCardID": "4007 art18",
+				"MiscYear": "2026"
+			}
+		}
+	]
+}

@@ -1,0 +1,96 @@
+---
+name: refresh-card-results
+description: Re-render the owner's existing card images with the current web card editor, and put old and new side by side for comparison. Use when the user asks to refresh, re-render, or update card results in the Syncthing `card_result` directory, for one card or for all alternate arts of a card.
+---
+
+# Refresh Card Results
+
+Old card images fall behind the editor (star look, layout) and may print
+a wrong set number or year.
+This skill renders them again and ends with old and new images side by side,
+for the owner to compare.
+
+## Arguments
+
+- `$ARGUMENTS`: the scope, which cards to refresh. If not provided, ask the user. Examples:
+  - All arts of a card, by name or card ID: "Blue-Eyes White Dragon", "4007".
+  - Only some arts: "Blue-Eyes White Dragon art11, art13".
+  - Several cards: "Aleister the Invoker, Accesscode Talker".
+
+`{cardName}` below is the card name as written in the file names, like `blue_eyes_white_dragon`.
+For several cards, ask the user for a short name of the batch to use instead.
+
+## Inputs
+
+All under `D:/syncthing/Master_Duel_art_full`, **read only**:
+
+- `upscayled_2048`: the art, usually `{cardName}_{cardID}_{artNumber}_{setNumber}_up2048.png`.
+- `yugioh_card_editor/card_json`: the card data that the editor imports.
+- `yugioh_card_editor/card_result`: the existing card images.
+
+Also needed:
+
+- `web_tests/node_modules`: run `npm ci` in `web_tests` if it is missing.
+- Playwright's Firefox: run `npx playwright install firefox` in `web_tests` if it is missing.
+
+Tested only on Windows with an external monitor of 3840x2160 at 200% scale.
+Expected output there: each card is a PNG of exactly 1180x1720 pixels,
+showing the whole card edge to edge, with no page background around it.
+On another screen, compare one card with an existing good one first.
+
+The output goes to `~/Downloads/refresh_{cardName}_cards`, never directly to Syncthing.
+
+## Steps
+
+1. **List the current state.** For each existing image, view it and note:
+  - Star look, compared with a card rendered by the current editor.
+  - Set number, card number and year printed on the card.
+  - Do not judge by file timestamps: the owner sets them all to 2001-01-01.
+
+2. **Check the data against the database:**
+   `go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go {cardID}`
+  - The set number must be a print that carries this art.
+  - The year is the release year of that set number.
+  - Rush Duel cards have their own card ID.
+
+3. **Show the plan and wait for approval.** One table sorted by art number:
+   card, set number, year, what is wrong now.
+   List separately the cards already good, and the cards the owner makes by hand:
+  - Extended art: the editor does not support art over the frame.
+  - Vietnamese names: the font renders the diacritics badly.
+
+4. **Write the plan file** in a temporary directory, then render.
+   A Firefox window opens, so the user can watch:
+
+   `node .claude/skills/refresh-card-results/render_cards.cjs {planFile}`
+
+   Follow the format of [plan_example.json](./plan_example.json), three rows from a real run:
+   a Rush Duel layout, a standard layout, and a new card without an old image.
+
+  - `name`: output file name without extension, with the corrected art number and set number.
+  - `layout`: `standard` or `rushduel`.
+  - `fields`: values that replace those in `sourceJson`; everything else is kept.
+    For an old JSON with outdated fields,
+    use the JSON of a recently refreshed art of the same card.
+  - `oldPng`: leave it out for a new card.
+
+   The script checks the whole plan first, and never overwrites a file.
+   To redo a card, move its previous output files away first.
+
+5. **Check every new image** by viewing it: art, stars, set number, card number, year,
+   text not cut off, no strip of page background on the edges.
+
+6. **Report and stop.** Give the output directory, which now holds for each card:
+  - `{name}.png` and `{name}.json`: the new card.
+  - `{name}_old.png`: the existing card, sorted right after the new one.
+
+   Mention any old file whose name differs from its new one.
+
+## After the User Approves
+
+Change Syncthing only when the user asks, and only for the approved cards:
+
+- Copy `{name}.png` to `card_result` and `{name}.json` to `card_json`.
+  Never copy the `_old.png` files.
+- A renamed card does not overwrite its old files: list those leftovers,
+  and delete them only after the user confirms the list.
