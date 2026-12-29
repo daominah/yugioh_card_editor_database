@@ -21,11 +21,15 @@ let HalfWidth = 590
 let HalfHeight = 860
 
 function buildOutputPaths(outputDir, card) {
-	return {
-		json: path.join(outputDir, card.name + ".json"),
+	let outputs = {
 		png: path.join(outputDir, card.name + ".png"),
 		oldPng: path.join(outputDir, card.name + "_old.png"),
 	}
+	// a standard card drawn in the Rush Duel layout shares the JSON of its standard version
+	if (!card.name.endsWith("_rd")) {
+		outputs.json = path.join(outputDir, card.name + ".json")
+	}
+	return outputs
 }
 
 // Check the whole plan before rendering anything, so a typo does not stop a batch halfway.
@@ -83,6 +87,14 @@ function checkIsArtShown(want) {
 }
 
 // Runs in the page.
+// Rush Duel cards print only the card number, without a password.
+// It must be cleared after the import, which fills an empty password from the card database.
+function clearPassword() {
+	byId("CardID").value = toDisplayPasswordAndCardID("", GlobalCard.MiscKonamiCardID)
+	updateCardState()
+}
+
+// Runs in the page.
 // In its normal place the card starts at a fraction of a pixel,
 // which makes the capture 1 or 2 pixels too wide or shows a strip of page background.
 function pinCardToCorner(cardID) {
@@ -127,6 +139,13 @@ async function renderCard(page, plan, card) {
 		MiscYear: data.MiscYear,
 	})
 	await page.waitForTimeout(1500)
+	if (card.layout === CardLayout.rushduel) {
+		await page.evaluate(clearPassword)
+		await page.waitForFunction(checkIsCardImported, {
+			MiscKonamiCardID: data.MiscKonamiCardID,
+			MiscCardPassword: "",
+		})
+	}
 
 	await page.setInputFiles("#CardArt", card.art)
 	let art = fs.readFileSync(card.art).toString("base64")
@@ -149,7 +168,9 @@ async function renderCard(page, plan, card) {
 		throw new Error(card.name + ": wrong size " + width + "x" + height)
 	}
 
-	fs.writeFileSync(outputs.json, newJson)
+	if (outputs.json) {
+		fs.writeFileSync(outputs.json, newJson)
+	}
 	fs.writeFileSync(outputs.png, png)
 	let oldNote = "no old image"
 	if (card.oldPng) {
