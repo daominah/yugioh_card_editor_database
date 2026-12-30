@@ -20,6 +20,16 @@
   font-family: fontCardNameHashFix;
   src: url(font/YGOSmallCapsHashFix.ttf);
 }
+/* YGOSmallCaps.ttf has no "@" glyph (e.g. in "Wind Pegasus @Ignister"),
+   so take it from YGO_Card_NA.ttf, whose "@" looks like the real card.
+   Both fonts draw the same capital letters, but on grids of 1200 and 1000 units,
+   "size-adjust" = 1000/1200 brings the "@" to the size of the other letters. */
+@font-face {
+  font-family: fontCardName;
+  src: url(font/YGO_Card_NA.ttf);
+  unicode-range: U+0040;
+  size-adjust: 83.33%;
+}
 @font-face {
   font-family: fontCardEffect;
   src: url(font/YGO_Card_NA.ttf);

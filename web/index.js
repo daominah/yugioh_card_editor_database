@@ -2663,6 +2663,17 @@ window.onload = () => {
 		}, 500)
 	}
 
+	// The "@" of card names has its own font file, which browsers load only when a name uses it:
+	// load it now, so the first name with "@" is not measured with a wrong width.
+	document.fonts
+		.load("16px fontCardName", "@")
+		.then(function () {
+			renderCard(GlobalCard)
+		})
+		.catch(function (err) {
+			console.log(`error load "@" of fontCardName: ${err.message}`)
+		})
+
 	// CardDatabase is declared in file `konami_data/konami_db_en.js`
 	if (typeof CardDatabase === "undefined" || CardDatabase === null) {
 		console.log(`error CardDatabase is undefined`)
