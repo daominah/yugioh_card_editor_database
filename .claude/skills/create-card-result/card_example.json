@@ -1,0 +1,28 @@
+{
+	"CardName": "S:P Little Knight",
+	"CardType": "Monster",
+	"CardSubtype": "MonsterLink",
+	"CardEffect": "2 Effect Monsters\nYou can only use each effect of \"S:P Little Knight\" once per turn.\n① If this card is Link Summoned using a Fusion, Synchro, Xyz, or Link Monster as material: You can target 1 card on the field or in either GY; banish it, also your monsters cannot attack directly this turn.\n② When your opponent activates a card or effect (Quick Effect): You can target 2 face-up monsters on the field, including a monster you control; banish both until the End Phase.",
+	"CardArt": "",
+	"MonsterAttribute": "DARK",
+	"MonsterType": "Warrior",
+	"MonsterLevelRankLink": 2,
+	"MonsterATK": 1600,
+	"MonsterDEF": 0,
+	"MonsterAbilities": [],
+	"MonsterLinkArrows": [
+		"Left",
+		"Right"
+	],
+	"IsPendulum": false,
+	"PendulumScale": 0,
+	"PendulumEffect": "",
+	"MiscKonamiSet": "AGOV-EN046",
+	"MiscKonamiCardID": "19188",
+	"MiscYear": "2023",
+	"MiscCreator": "daominah.github.io",
+	"MiscCardPassword": "29301450",
+	"MonsterATKStr": "1600",
+	"MonsterDEFStr": "-",
+	"AltArtID": ""
+}
