@@ -20,6 +20,14 @@ let CardLayout = {
 let HalfWidth = 590
 let HalfHeight = 860
 
+// The same host as getArtHost() in web/index.js for the 2048px resolution.
+let DefaultArtHost = "https://mdygo2048.daominah.uk"
+
+// A bigger font leaves fewer lines, so a strong stretch makes its letters look too narrow.
+function getMaxTextScaleY(textFont) {
+	return textFont > 32 ? 1.1 : 1.2
+}
+
 function buildOutputPaths(outputDir, card) {
 	let outputs = {
 		png: path.join(outputDir, card.name + ".png"),
@@ -32,8 +40,42 @@ function buildOutputPaths(outputDir, card) {
 	return outputs
 }
 
+// In the Rush Duel layout, the password is shown only on a standard card without an art number:
+// a Rush Duel card has no password, and with "art2" the bottom line has no room for it.
+function checkIsPasswordHidden(card, data) {
+	if (card.layout !== CardLayout.rushduel) {
+		return false
+	}
+	let isStandardCard = card.name.endsWith("_rd")
+	let hasArtNumber = /art([2-9]|[1-9]\d)/.test(data.MiscKonamiCardID)
+	return !isStandardCard || hasArtNumber
+}
+
+// Return the problem as text, or "" if the editor can load the default art of the card.
+// The editor asks the host for "{artID}.png" and never reports a missing file,
+// so without this check the render waits for it until the timeout.
+async function findDefaultArtProblem(card) {
+	let data = JSON.parse(fs.readFileSync(card.sourceJson, "utf8"))
+	Object.assign(data, card.fields)
+	// a card ID like "13671 art2" matches no file, and makes the editor ignore AltArtID
+	if (!/^\d+$/.test(data.MiscKonamiCardID)) {
+		return card.name + ': no default art for card ID "' + data.MiscKonamiCardID + '", set "art"'
+	}
+	let url = DefaultArtHost + "/" + (data.AltArtID || data.MiscKonamiCardID) + ".png"
+	let response
+	try {
+		response = await fetch(url, {method: "HEAD", signal: AbortSignal.timeout(15000)})
+	} catch (err) {
+		return card.name + ": cannot reach the default art " + url + ": " + err.message
+	}
+	if (!response.ok) {
+		return card.name + ": no default art at " + url + " (" + response.status + '), set "art"'
+	}
+	return ""
+}
+
 // Check the whole plan before rendering anything, so a typo does not stop a batch halfway.
-function validatePlan(plan) {
+async function validatePlan(plan) {
 	let problems = []
 	let names = {}
 	for (let i = 0; i < plan.cards.length; i++) {
@@ -47,6 +89,10 @@ function validatePlan(plan) {
 		}
 		if (Boolean(card.textFont) !== Boolean(card.textScaleY)) {
 			problems.push(card.name + ": textFont and textScaleY must be set together")
+		}
+		if (card.textFont && card.textScaleY > getMaxTextScaleY(card.textFont)) {
+			let max = getMaxTextScaleY(card.textFont)
+			problems.push(card.name + ": textScaleY is over " + max + " for textFont " + card.textFont)
 		}
 		let inputs = [card.sourceJson]
 		// without an art file, the editor loads its default art
@@ -65,6 +111,20 @@ function validatePlan(plan) {
 		for (let k = 0; k < outputs.length; k++) {
 			if (fs.existsSync(outputs[k])) {
 				problems.push(card.name + ": output already exists: " + outputs[k])
+			}
+		}
+	}
+	if (problems.length === 0) {
+		let checks = []
+		for (let i = 0; i < plan.cards.length; i++) {
+			if (plan.cards[i].art === undefined) {
+				checks.push(findDefaultArtProblem(plan.cards[i]))
+			}
+		}
+		let artProblems = await Promise.all(checks)
+		for (let i = 0; i < artProblems.length; i++) {
+			if (artProblems[i]) {
+				problems.push(artProblems[i])
 			}
 		}
 	}
@@ -111,8 +171,7 @@ function checkIsDefaultArtShown(want) {
 }
 
 // Runs in the page.
-// Rush Duel cards print only the card number, without a password.
-// It must be cleared after the import, which fills an empty password from the card database.
+// The password must be cleared after the import, which fills an empty password from the card database.
 function clearPassword() {
 	byId("CardID").value = toDisplayPasswordAndCardID("", GlobalCard.MiscKonamiCardID)
 	updateCardState()
@@ -124,6 +183,13 @@ function setEffectTextSize(want) {
 	byId("TwitchFont").value = want.font
 	byId("TwitchFontScaleY").value = want.scaleY
 	twitchFontCardEffect()
+}
+
+// Runs in the page.
+// The editor's LEGEND mark is a placeholder for now:
+// remove this function once the editor draws a proper one.
+function hideLegendMark() {
+	byId("Rush_Legend").style.display = "none"
 }
 
 // Runs in the page.
@@ -139,6 +205,27 @@ function pinCardToCorner(cardID) {
 	// the Pendulum effect box is half transparent:
 	// without a background, the page under the card shows through it
 	style.backgroundColor = getComputedStyle(document.body).backgroundColor
+}
+
+// Runs in the page.
+// The bottom-left corner square of the text box spans x 69 to 94, from y 1605 down.
+// Dark pixels right above it are text: the frame and its shadow are lighter.
+async function checkIsTextNearCorner(pngBase64) {
+	let img = new Image()
+	img.src = "data:image/png;base64," + pngBase64
+	await img.decode()
+	let canvas = document.createElement("canvas")
+	canvas.width = 20
+	canvas.height = 2
+	let context = canvas.getContext("2d")
+	context.drawImage(img, -91, -1602)
+	let pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+	for (let i = 0; i < pixels.length; i += 4) {
+		if (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2] < 70) {
+			return true
+		}
+	}
+	return false
 }
 
 async function renderCard(page, plan, card) {
@@ -174,8 +261,10 @@ async function renderCard(page, plan, card) {
 		MiscKonamiCardID: data.MiscKonamiCardID,
 		MiscYear: data.MiscYear,
 	})
-	await page.waitForTimeout(1500)
-	if (card.layout === CardLayout.rushduel) {
+	// The editor draws the card again when a font arrives after the page load, and gives no signal:
+	// let that finish before changing the card. The font files are local, so 1.6 seconds is ample.
+	await page.waitForTimeout(1600)
+	if (checkIsPasswordHidden(card, data)) {
 		await page.evaluate(clearPassword)
 		await page.waitForFunction(checkIsCardImported, {
 			MiscKonamiCardID: data.MiscKonamiCardID,
@@ -197,14 +286,21 @@ async function renderCard(page, plan, card) {
 	await page.evaluate(async function () {
 		await document.fonts.ready
 	})
-	await page.waitForTimeout(1500)
+	// The same redraw can follow a font that only this card uses:
+	// it would undo the text size and show the LEGEND mark again.
+	await page.waitForTimeout(1600)
 
 	// after the art: any later card update would bring back the automatic size
 	if (card.textFont) {
 		await page.evaluate(setEffectTextSize, {font: card.textFont, scaleY: card.textScaleY})
 	}
+	// after the text size: any later card update would show the mark again
+	if (card.layout === CardLayout.rushduel) {
+		await page.evaluate(hideLegendMark)
+	}
 	await page.evaluate(pinCardToCorner, cardID)
-	await page.waitForTimeout(300)
+	// let the browser paint the card at its new place before the capture
+	await page.waitForTimeout(400)
 	if (!(await page.evaluate(checkArt, wantArt))) {
 		throw new Error(card.name + ": the art changed before the capture")
 	}
@@ -225,11 +321,24 @@ async function renderCard(page, plan, card) {
 		oldNote = "old: " + path.basename(card.oldPng)
 	}
 	console.log("ok", card.name, "| art:", artNote, "|", oldNote)
+	// Only a standard Spell or Trap has effect text down there:
+	// a monster has its ATK line, and a Pendulum monster its set number.
+	if (
+		card.layout === CardLayout.standard &&
+		data.CardType !== "Monster" &&
+		(await page.evaluate(checkIsTextNearCorner, png.toString("base64")))
+	) {
+		let font = card.textFont || (await page.evaluate(() => byId("AutoFont").value))
+		console.log(
+			"WARNING " + card.name + ": text too close to the bottom-left corner,",
+			"now textFont " + font + ", textScaleY " + (card.textScaleY || 1),
+		)
+	}
 }
 
 async function main() {
 	let plan = JSON.parse(fs.readFileSync(process.argv[2], "utf8"))
-	validatePlan(plan)
+	await validatePlan(plan)
 	fs.mkdirSync(plan.outputDir, {recursive: true})
 	let browser = await firefox.launch({headless: false})
 	try {
@@ -247,5 +356,6 @@ async function main() {
 
 main().catch(function (err) {
 	console.error(err)
-	process.exit(1)
+	// process.exit right after a fetch can crash Node on Windows
+	process.exitCode = 1
 })

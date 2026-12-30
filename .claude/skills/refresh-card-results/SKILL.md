@@ -75,8 +75,11 @@ Follow in this order:
   - `name`: output file name without extension, with the corrected art number and set number.
     End it with `_rd` for a standard card drawn in the Rush Duel layout.
   - `layout`: `standard` or `rushduel`.
-    For `rushduel`, the script leaves the password off the image:
-    Rush Duel cards print only the card number.
+    For `rushduel`, the script decides two things on purpose:
+    - The password is shown only on a standard card (`_rd`) without an art number.
+      With an art number, like `#19188 art2`, the bottom line has no room for it,
+      and a real Rush Duel card has no password.
+    - The LEGEND mark is left off: the editor has only a placeholder for it.
   - `art`: the art file from `upscayled_2048`, always the first choice:
     the owner picked or fixed these arts by hand.
     Only when that directory has no file for this art, leave `art` out:
@@ -92,11 +95,17 @@ Follow in this order:
     Use them when the automatic size adds a line with only one word,
     or at most 6 characters (like "x 100."):
     a slightly smaller font saves that line, and the stretch fills the box again.
-    Keep `textScaleY` at most 1.2, even when some vertical space remains.
+    Even when some vertical space remains, keep `textScaleY`
+    at most 1.1 if `textFont` is over 32, else at most 1.2.
     The JSON does not store them.
 
   The script checks the whole plan first, and never overwrites a file.
+  When it reports that a card has no default art, ask the user for the art file.
   To redo a card, move its previous output files away first.
+
+  When it prints `WARNING ... text too close to the bottom-left corner`, redo that card:
+  keep the `textFont` in the warning and lower `textScaleY` by 0.02 to 0.03,
+  below 1 if needed.
 
 - **Check every new image** by viewing it: art, stars, set number, card number, year,
   text not cut off, no strip of page background on the edges.
