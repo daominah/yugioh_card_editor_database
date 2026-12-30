@@ -338,7 +338,7 @@ View each one:
 - Set number, card number and year are right.
 - The effect text is complete and stays inside its box.
 - Keep the automatic text size, except in two cases:
-  the last line of the whole text is only one word,
+  a line anywhere in the text holds only one word, like "turn." after "once per",
   or the script printed `WARNING ... text too close to the bottom-left corner`.
   Then set `textFont` and `textScaleY` as described in skill `refresh-card-results`,
   and render again.
