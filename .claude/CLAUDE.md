@@ -22,7 +22,9 @@
   `cmd/read-yugiohdb-stats/read_yugiohdb_stats.go`.
   That file can be freely extended with extra queries and reused between sessions.
 - To dump every stored field of one card, run
-  `go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go <card_id>`.
+  `go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go "{cardID or name}"`.
+  Use it to find a card ID too: the name can be English, Japanese or Korean, or a part of a name.
+  If several cards match, it lists their card IDs: run it again with one of them.
   It joins `cards` (or `cards_rush`), `card_texts`, `card_passwords`,
   `set_cards`, `card_alt_arts`, `sets`, and `rarities`.
 - Both commands are read-only: they run `SELECT` statements and never write.

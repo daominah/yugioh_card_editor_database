@@ -52,7 +52,8 @@ Follow in this order:
   - Do not judge by file timestamps: the owner sets them all to 2001-01-01.
 
 - **Check the data against the database:**
-  `go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go {cardID}`
+  `go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go "{cardID or name}"`
+  - If several cards match a name, they are listed: run it again with the right card ID.
   - The set number must be a print that carries this art.
   - The year is the release year of that set number.
   - Rush Duel cards have their own card ID.

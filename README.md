@@ -117,13 +117,17 @@ Two read-only commands query the DB without the `sqlite3` CLI:
   prints the table counts above, plus audit checks for fields the parser failed to fill.
   Modify it freely to add one-off queries.
 - [`cmd/read-yugiohdb-by-cardid`](cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go)
-  takes a card ID and dumps every stored field of that card,
+  takes a card ID or a card name and dumps every stored field of that card,
   joining `card_texts` for all locales, the password, every print with its set and rarity,
   and which sets each alternate art can be obtained from:
 
 ```bash
 go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go 4007
+go run cmd/read-yugiohdb-by-cardid/read_yugiohdb_by_cardid.go "blue-eyes white dragon"
 ```
+
+The name can be English, Japanese or Korean, or only a part of a name.
+If several cards match, their card IDs are listed to choose from.
 
 [`cmd/masterduel-card-decoder`](cmd/masterduel-card-decoder/masterduel-card-decoder.md)
 ranks the next guess in the Master Duel card decoder game

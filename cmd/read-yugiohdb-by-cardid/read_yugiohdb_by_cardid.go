@@ -6,25 +6,29 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
+	"unicode"
 
 	"github.com/daominah/yugioh_card_editor_database/pkg/base"
+	"golang.org/x/text/unicode/norm"
 	"golang.org/x/text/width"
 	_ "modernc.org/sqlite"
 )
 
-// Inputs (edit for each run, or pass the card ID as the first command line argument):
-const defaultCardID = 4007
+// Inputs (edit for each run, or pass a card ID or a card name on the command line):
+const (
+	defaultCard = "4007"
+	// a short part of a name can match hundreds of cards
+	maxListedCards = 50
+)
 
 func main() {
-	cardID := defaultCardID
+	query := defaultCard
 	if len(os.Args) > 1 {
-		parsed, err := strconv.Atoi(os.Args[1])
-		if err != nil {
-			log.Fatalf("error strconv.Atoi %q: %v", os.Args[1], err)
-		}
-		cardID = parsed
+		// a name typed without quotes arrives as several arguments
+		query = strings.Join(os.Args[1:], " ")
 	}
 
 	projectRoot, err := base.GetProjectRootDir()
@@ -37,6 +41,24 @@ func main() {
 		log.Fatalf("error sql.Open: %v", err)
 	}
 	defer db.Close()
+
+	// a number is always a card ID, even though one card is named "7" (card ID 6053)
+	cardID, err := strconv.Atoi(query)
+	if err != nil {
+		names, err := readCardNames(db)
+		if err != nil {
+			log.Fatalf("error readCardNames: %v", err)
+		}
+		cards := findCardsByName(names, query)
+		if len(cards) == 0 {
+			log.Fatalf("no card name contains %q, check the spelling or try a shorter part of the name", query)
+		}
+		if len(cards) > 1 {
+			printNamedCards(cards)
+			log.Fatalf("%d cards match %q, run again with one card_id", len(cards), query)
+		}
+		cardID = cards[0].cardID
+	}
 
 	fmt.Printf("card_id %d\n", cardID)
 	if err := printCardRow(db, cardID); err != nil {
@@ -53,6 +75,117 @@ func main() {
 	}
 	if err := printCardAltArts(db, cardID); err != nil {
 		log.Fatalf("error printCardAltArts: %v", err)
+	}
+}
+
+// readCardNames reads the names of every Standard and Rush Duel card in all languages.
+func readCardNames(db *sql.DB) ([]cardName, error) {
+	rows, err := db.Query(`
+        SELECT t.card_id, t.name, r.card_id IS NOT NULL AS is_rush_duel
+        FROM card_texts t
+        LEFT JOIN cards_rush r ON r.card_id = t.card_id
+        WHERE t.name != ''
+        ORDER BY t.card_id, t.lang`)
+	if err != nil {
+		return nil, fmt.Errorf("error db.Query: %w", err)
+	}
+	defer rows.Close()
+
+	var names []cardName
+	for rows.Next() {
+		var n cardName
+		if err := rows.Scan(&n.cardID, &n.name, &n.isRushDuel); err != nil {
+			return nil, fmt.Errorf("error rows.Scan: %w", err)
+		}
+		names = append(names, n)
+	}
+	if err := rows.Err(); err != nil {
+		return nil, fmt.Errorf("error rows.Err: %w", err)
+	}
+	return names, nil
+}
+
+// findCardsByName returns the cards that a name can mean, ordered by card ID:
+// the cards with exactly this name, or if there is none, the cards whose name contains it.
+// Names are compared by normalizeCardName.
+func findCardsByName(names []cardName, query string) []namedCard {
+	wanted := normalizeCardName(query)
+	if wanted == "" {
+		return nil
+	}
+
+	wholeMatches := make(map[int]bool)
+	partMatches := make(map[int]bool)
+	for _, n := range names {
+		normalized := normalizeCardName(n.name)
+		if normalized == wanted {
+			wholeMatches[n.cardID] = true
+		}
+		if strings.Contains(normalized, wanted) {
+			partMatches[n.cardID] = true
+		}
+	}
+	matches := wholeMatches
+	if len(matches) == 0 {
+		matches = partMatches
+	}
+
+	cardByID := make(map[int]*namedCard)
+	for _, n := range names {
+		if !matches[n.cardID] {
+			continue
+		}
+		card, isAdded := cardByID[n.cardID]
+		if !isAdded {
+			card = &namedCard{cardID: n.cardID, isRushDuel: n.isRushDuel}
+			cardByID[n.cardID] = card
+		}
+		card.names = append(card.names, n.name)
+	}
+	var cards []namedCard
+	for _, card := range cardByID {
+		cards = append(cards, *card)
+	}
+	sort.Slice(cards, func(i, j int) bool { return cards[i].cardID < cards[j].cardID })
+	return cards
+}
+
+// normalizeCardName keeps only lowercase letters and digits,
+// so a name typed by hand or taken from a file name
+// ("s_p_little_knight") equals the official one ("S:P Little Knight").
+func normalizeCardName(name string) string {
+	var withoutAccents strings.Builder
+	for _, r := range norm.NFD.String(name) {
+		// only the accents of Latin letters:
+		// the Japanese voiced sound mark is also a combining mark, but it makes another letter
+		if r >= 0x0300 && r <= 0x036F {
+			continue
+		}
+		withoutAccents.WriteRune(r)
+	}
+
+	var normalized strings.Builder
+	// NFKC also makes full-width and half-width letters equal
+	for _, r := range norm.NFKC.String(withoutAccents.String()) {
+		if unicode.IsLetter(r) || unicode.IsNumber(r) {
+			normalized.WriteRune(unicode.ToLower(r))
+		}
+	}
+	return normalized.String()
+}
+
+// printNamedCards lists cards for the user to choose one card ID.
+func printNamedCards(cards []namedCard) {
+	for i, card := range cards {
+		if i == maxListedCards {
+			fmt.Printf("  ... and %d more\n", len(cards)-maxListedCards)
+			return
+		}
+		game := "Standard"
+		if card.isRushDuel {
+			game = "Rush Duel"
+		}
+		fmt.Printf("  %5d  %s  %s\n", card.cardID, pad(game, 9), strings.Join(card.names, " | "))
 	}
 }
 
@@ -295,4 +428,18 @@ func (r dbRow) value(column string) string {
 		}
 	}
 	return ""
+}
+
+// cardName is one name of a card, a card has up to one name per language.
+type cardName struct {
+	cardID     int
+	name       string
+	isRushDuel bool
+}
+
+// namedCard is a card found by name, with its names in every language.
+type namedCard struct {
+	cardID     int
+	names      []string
+	isRushDuel bool
 }
