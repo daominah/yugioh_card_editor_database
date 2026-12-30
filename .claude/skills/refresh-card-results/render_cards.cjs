@@ -228,6 +228,40 @@ async function checkIsTextNearCorner(pngBase64) {
 	return false
 }
 
+// Runs in the page.
+// On a monster, a black line separates the effect text from ATK and DEF, near y 1564.
+// Tails of letters like "p" on the last line of text can touch it.
+// A gap of 1 pixel is enough: the owner checked that it is still visible.
+async function checkIsTextTouchingAtkLine(pngBase64) {
+	let img = new Image()
+	img.src = "data:image/png;base64," + pngBase64
+	await img.decode()
+	let canvas = document.createElement("canvas")
+	canvas.width = 990
+	canvas.height = 40
+	let context = canvas.getContext("2d")
+	context.drawImage(img, -95, -1540)
+	let pixels = context.getImageData(0, 0, canvas.width, canvas.height).data
+	let darkCounts = []
+	for (let y = 0; y < canvas.height; y++) {
+		let count = 0
+		for (let x = 0; x < canvas.width; x++) {
+			let i = (y * canvas.width + x) * 4
+			if (0.299 * pixels[i] + 0.587 * pixels[i + 1] + 0.114 * pixels[i + 2] < 110) {
+				count++
+			}
+		}
+		darkCounts.push(count)
+	}
+	for (let y = 1; y < canvas.height; y++) {
+		// only the line itself is dark over almost the whole width
+		if (darkCounts[y] > canvas.width * 0.9) {
+			return darkCounts[y - 1] > 0
+		}
+	}
+	throw new Error("cannot find the line above ATK")
+}
+
 async function renderCard(page, plan, card) {
 	let outputs = buildOutputPaths(plan.outputDir, card)
 	let cardID = "RenderCard"
@@ -321,16 +355,21 @@ async function renderCard(page, plan, card) {
 		oldNote = "old: " + path.basename(card.oldPng)
 	}
 	console.log("ok", card.name, "| art:", artNote, "|", oldNote)
-	// Only a standard Spell or Trap has effect text down there:
-	// a monster has its ATK line, and a Pendulum monster its set number.
-	if (
-		card.layout === CardLayout.standard &&
-		data.CardType !== "Monster" &&
-		(await page.evaluate(checkIsTextNearCorner, png.toString("base64")))
-	) {
+	if (card.layout !== CardLayout.standard) {
+		return
+	}
+	// The text of a Spell or Trap goes down to the corner of the box,
+	// the text of a monster stops at the line above ATK.
+	let checkIsTextTooLow = checkIsTextNearCorner
+	let limit = "the bottom-left corner"
+	if (data.CardType === "Monster") {
+		checkIsTextTooLow = checkIsTextTouchingAtkLine
+		limit = "the line above ATK"
+	}
+	if (await page.evaluate(checkIsTextTooLow, png.toString("base64"))) {
 		let font = card.textFont || (await page.evaluate(() => byId("AutoFont").value))
 		console.log(
-			"WARNING " + card.name + ": text too close to the bottom-left corner,",
+			"WARNING " + card.name + ": text too close to " + limit + ",",
 			"now textFont " + font + ", textScaleY " + (card.textScaleY || 1),
 		)
 	}

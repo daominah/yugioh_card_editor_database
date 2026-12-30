@@ -38,7 +38,7 @@ Expected output there: each card is a PNG of exactly 1180x1720 pixels,
 showing the whole card edge to edge, with no page background around it.
 On another screen, compare one card with an existing good one first.
 
-The output goes to `~/Downloads/refresh_{cardName}_cards`.
+The output goes to `~/Desktop/refresh_{cardName}_cards`.
 **Never edit the `card_result` and `card_json` directories directly**:
 the owner copies the approved files there.
 
@@ -58,8 +58,11 @@ Follow in this order:
   - The year is the release year of that set number.
   - Rush Duel cards have their own card ID.
 
-- **Show the plan and wait for approval.** One table sorted by art number:
+- **Show the plan.** One table sorted by art number:
   card, set number, year, what is wrong now.
+  - Fewer than 10 cards: continue right away, without asking to confirm.
+  - 10 cards or more: wait for approval.
+
   List separately the cards already good, and the cards the owner makes by hand:
   - Extended art: the editor does not support art over the frame.
   - Vietnamese names: the font renders the diacritics badly.
@@ -74,7 +77,9 @@ Follow in this order:
 
   - `name`: output file name without extension, with the corrected art number and set number.
     End it with `_rd` for a standard card drawn in the Rush Duel layout.
-  - `layout`: `standard` or `rushduel`.
+  - `layout`: `rushduel` by default, or `standard` when the user asks for it.
+    An existing standard image gets a new `_rd` version, with the existing image as `oldPng`.
+    The standard version is rendered too only when its data changes (see the last step).
     For `rushduel`, the script decides two things on purpose:
     - The password is shown only on a standard card (`_rd`) without an art number.
       With an art number, like `#19188 art2`, the bottom line has no room for it,
@@ -92,9 +97,14 @@ Follow in this order:
   - `oldPng`: leave it out for a new card.
   - `textFont` and `textScaleY`: the effect text size and vertical stretch,
     the same as "Your font size" and "Your scaleY" in the editor. Set both or neither.
-    Use them when the automatic size adds a line with only one word,
-    or at most 6 characters (like "x 100."):
-    a slightly smaller font saves that line, and the stretch fills the box again.
+    Use the editor's steps: 0.2 for `textFont`, 0.02 for `textScaleY`.
+    Use them when the automatic size gives one of these:
+    - A line with only one word, or at most 6 characters (like "x 100."):
+      a slightly smaller font saves that line, and the stretch fills the box again.
+    - A hyphenated word split at its hyphen: "face-up" must stay whole on one line,
+      not "face-" at the end of a line and "up" at the start of the next.
+      A slightly smaller font, often only 0.2 less, fixes it.
+
     Even when some vertical space remains, keep `textScaleY`
     at most 1.1 if `textFont` is over 32, else at most 1.2.
     The JSON does not store them.
@@ -103,12 +113,18 @@ Follow in this order:
   When it reports that a card has no default art, ask the user for the art file.
   To redo a card, move its previous output files away first.
 
-  When it prints `WARNING ... text too close to the bottom-left corner`, redo that card:
-  keep the `textFont` in the warning and lower `textScaleY` by 0.02 to 0.03,
-  below 1 if needed.
+  When it prints `WARNING ... text too close to ...`, redo that card:
+  keep the `textFont` in the warning and lower `textScaleY` by 0.02 at a time,
+  below 1 if needed, until the warning is gone.
+  It covers two places in the standard layout:
+  - **Monster**: the last line of text must not touch the black line above ATK and DEF,
+    including the tails of letters like "p" and "g". A gap of 1 pixel is enough.
+  - **Spell or Trap**: the text must stay clear of the bottom-left corner of its box.
 
 - **Check every new image** by viewing it: art, stars, set number, card number, year,
-  text not cut off, no strip of page background on the edges.
+  text not cut off, no bad line break (see `textFont` above),
+  text not touching the black line above ATK and DEF,
+  no strip of page background on the edges.
 
 - **Report and stop.** Give the output directory, which now holds for each card:
   - `{name}.png` and `{name}.json`: the new card.

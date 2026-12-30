@@ -15,7 +15,7 @@ The main work is the effect text:
 
 ## Output
 
-A new directory `~/Downloads/create_{cardName}`, or a short name for several cards,
+A new directory `~/Desktop/create_{cardName}`, or a short name for several cards,
 holding two files for each card:
 
 - **`{name}.png`: the card image**,
@@ -189,10 +189,12 @@ You can only use each effect of "S:P Little Knight" once per turn.
 - **Year**: the release year of that print,
   from `set_cards.release_date`.
 - **Name, stats and password**: from the database.
-- **Art**: from `upscayled_2048` if it exists there, otherwise ask the user.
+- **Art**: from `upscayled_2048` if it exists there,
+  otherwise the editor's default art at 2048px.
 - **Alternate art**: the card number is printed with the art number, like `#19188 art2`.
   The effect text is the same for every art of a card.
-- **Layout**: standard, or Rush Duel only when the user asks for it.
+- **Layout**: Rush Duel by default, or standard only when the user asks for it.
+  The standard version is still rendered along with it, because it writes the JSON.
   The Rush Duel layout shows the password only when the card number has no art number:
   `29301450 #19188` for the original art, but only `#19188 art2` for the alternate art.
   It has no LEGEND mark, on purpose.
@@ -212,6 +214,8 @@ but the card shows its first English print.
 
 - The output directory.
 - For each card: the new effect text, set number, year, and which art was used.
+- Each card rendered with the editor's default art, because `upscayled_2048` has no file for it:
+  the user can add a file there and ask to render again.
 - For each alternate art: the picture used, the art number, set number and year it was matched to,
   and why, for the user to confirm.
 - Any place where the English and Japanese texts do not match one to one,
@@ -270,10 +274,8 @@ File names vary:
 - `_alt{artID}`: an alternate art, `web/konami_data/alt_arts.js` lists the art IDs of each card.
 - `cutin`, `frame`, `profileicon` or `transparent` in the name: not card art.
 
-If there is no file of the wanted art, **ask the user**:
-they can add a file, or accept the editor's default art at 2048px.
-For several cards, ask about all missing arts at once.
-To use the default art:
+If there is no file of the wanted art, **use the editor's default art at 2048px**,
+and tell the user in the final report:
 
 - Original art: leave `art` out of the plan, the script loads it.
 - Alternate art: download `https://mdygo2048.daominah.uk/{artID}.png`
@@ -310,11 +312,18 @@ A Firefox window opens, so the user can watch:
 
 ```json
 {
-	"outputDir": "C:/Users/tungd/Downloads/create_s_p_little_knight",
+	"outputDir": "C:/Users/tungd/Desktop/create_s_p_little_knight",
 	"cards": [
 		{
 			"name": "s_p_little_knight_19188",
 			"layout": "standard",
+			"art": "D:/syncthing/Master_Duel_art_full/upscayled_2048/s_p_little_knight_19188.png",
+			"sourceJson": "{temporaryDirectory}/s_p_little_knight_19188.json",
+			"fields": {}
+		},
+		{
+			"name": "s_p_little_knight_19188_rd",
+			"layout": "rushduel",
 			"art": "D:/syncthing/Master_Duel_art_full/upscayled_2048/s_p_little_knight_19188.png",
 			"sourceJson": "{temporaryDirectory}/s_p_little_knight_19188.json",
 			"fields": {}
@@ -324,8 +333,9 @@ A Firefox window opens, so the user can watch:
 ```
 
 - Put all cards of one request in one plan.
-- For the Rush Duel layout, add a second entry with the same `sourceJson` and `art`,
-  `"layout": "rushduel"`, and `_rd` at the end of `name`.
+- Each card has two entries with the same `sourceJson` and `art`:
+  the standard version, and the Rush Duel version with `_rd` at the end of `name`.
+  When the user asks for the standard layout only, leave the second entry out.
 - When the script reports that a card has no default art, ask the user for the art file.
 - The script never overwrites a file. To redo a card, move its previous output files away first.
 
@@ -337,9 +347,14 @@ View each one:
 - Name, attribute, stars (or link rating and arrows), Pendulum scale, ATK and DEF are right.
 - Set number, card number and year are right.
 - The effect text is complete and stays inside its box.
-- Keep the automatic text size, except in two cases:
-  the last line of the whole text is only one word,
-  or the script printed `WARNING ... text too close to the bottom-left corner`.
+- Keep the automatic text size, except in three cases:
+  - A line anywhere in the text holds only one word, like "turn." after "once per".
+  - A hyphenated word is split at its hyphen: "face-up" must stay whole on one line,
+    not "face-" at the end of a line and "up" at the start of the next.
+  - The script printed `WARNING ... text too close to ...`:
+    the text touches the black line above ATK and DEF of a monster,
+    or is too close to the bottom-left corner of the box of a Spell or Trap.
+
   Then set `textFont` and `textScaleY` as described in skill `refresh-card-results`,
   and render again.
 
