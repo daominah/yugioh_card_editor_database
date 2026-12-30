@@ -45,7 +45,14 @@ function validatePlan(plan) {
 		if (!CardLayout[card.layout]) {
 			problems.push(card.name + ": unknown layout " + card.layout)
 		}
-		let inputs = [card.sourceJson, card.art]
+		if (Boolean(card.textFont) !== Boolean(card.textScaleY)) {
+			problems.push(card.name + ": textFont and textScaleY must be set together")
+		}
+		let inputs = [card.sourceJson]
+		// without an art file, the editor loads its default art
+		if (card.art !== undefined) {
+			inputs.push(card.art)
+		}
 		if (card.oldPng) {
 			inputs.push(card.oldPng)
 		}
@@ -87,11 +94,36 @@ function checkIsArtShown(want) {
 }
 
 // Runs in the page.
+// The default art comes from a remote host: true only when it is fully downloaded.
+function checkIsDefaultArtShown(want) {
+	let host = getArtHost() + "/"
+	if (!document.getElementById(want.imgID).src.startsWith(host)) {
+		return false
+	}
+	// a Pendulum card shows the same art in another element
+	for (let i = 0; i < document.images.length; i++) {
+		let img = document.images[i]
+		if (img.src.startsWith(host) && (!img.complete || img.naturalWidth < 2048)) {
+			return false
+		}
+	}
+	return true
+}
+
+// Runs in the page.
 // Rush Duel cards print only the card number, without a password.
 // It must be cleared after the import, which fills an empty password from the card database.
 function clearPassword() {
 	byId("CardID").value = toDisplayPasswordAndCardID("", GlobalCard.MiscKonamiCardID)
 	updateCardState()
+}
+
+// Runs in the page.
+// Same as typing in "Your font size" and "Your scaleY" of the editor.
+function setEffectTextSize(want) {
+	byId("TwitchFont").value = want.font
+	byId("TwitchFontScaleY").value = want.scaleY
+	twitchFontCardEffect()
 }
 
 // Runs in the page.
@@ -104,6 +136,9 @@ function pinCardToCorner(cardID) {
 	style.top = "0"
 	style.margin = "0"
 	style.zIndex = "9999"
+	// the Pendulum effect box is half transparent:
+	// without a background, the page under the card shows through it
+	style.backgroundColor = getComputedStyle(document.body).backgroundColor
 }
 
 async function renderCard(page, plan, card) {
@@ -123,6 +158,7 @@ async function renderCard(page, plan, card) {
 	await page.goto(pathToFileURL(path.join(RepoDir, "web", "index.html")).href)
 	await page.evaluate(function (layout) {
 		HandleClickScalePage("0.5")
+		HandleClickArtResolution("2048")
 		handleClickCardLayout(layout)
 	}, card.layout)
 
@@ -147,18 +183,29 @@ async function renderCard(page, plan, card) {
 		})
 	}
 
-	await page.setInputFiles("#CardArt", card.art)
-	let art = fs.readFileSync(card.art).toString("base64")
-	let wantArt = {imgID: imgID, length: art.length, tail: art.slice(-200)}
-	await page.waitForFunction(checkIsArtShown, wantArt)
+	let checkArt = checkIsDefaultArtShown
+	let wantArt = {imgID: imgID}
+	let artNote = "default 2048"
+	if (card.art) {
+		await page.setInputFiles("#CardArt", card.art)
+		let art = fs.readFileSync(card.art).toString("base64")
+		checkArt = checkIsArtShown
+		wantArt = {imgID: imgID, length: art.length, tail: art.slice(-200)}
+		artNote = path.basename(card.art)
+	}
+	await page.waitForFunction(checkArt, wantArt, {timeout: 120000})
 	await page.evaluate(async function () {
 		await document.fonts.ready
 	})
 	await page.waitForTimeout(1500)
 
+	// after the art: any later card update would bring back the automatic size
+	if (card.textFont) {
+		await page.evaluate(setEffectTextSize, {font: card.textFont, scaleY: card.textScaleY})
+	}
 	await page.evaluate(pinCardToCorner, cardID)
 	await page.waitForTimeout(300)
-	if (!(await page.evaluate(checkIsArtShown, wantArt))) {
+	if (!(await page.evaluate(checkArt, wantArt))) {
 		throw new Error(card.name + ": the art changed before the capture")
 	}
 	let png = await page.screenshot({clip: {x: 0, y: 0, width: HalfWidth, height: HalfHeight}})
@@ -177,7 +224,7 @@ async function renderCard(page, plan, card) {
 		fs.copyFileSync(card.oldPng, outputs.oldPng, fs.constants.COPYFILE_EXCL)
 		oldNote = "old: " + path.basename(card.oldPng)
 	}
-	console.log("ok", card.name, "| art:", path.basename(card.art), "|", oldNote)
+	console.log("ok", card.name, "| art:", artNote, "|", oldNote)
 }
 
 async function main() {

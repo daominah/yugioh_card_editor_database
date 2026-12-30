@@ -76,10 +76,23 @@ Follow in this order:
   - `layout`: `standard` or `rushduel`.
     For `rushduel`, the script leaves the password off the image:
     Rush Duel cards print only the card number.
+  - `art`: the art file from `upscayled_2048`, always the first choice:
+    the owner picked or fixed these arts by hand.
+    Only when that directory has no file for this art, leave `art` out:
+    the script then uses the editor's default art, always at 2048px.
+    The default art is found by card ID, so an alternate art also needs
+    a plain `MiscKonamiCardID` with the art's ID in `AltArtID`.
   - `fields`: values that replace those in `sourceJson`; everything else is kept.
     For an old JSON with outdated fields,
     use the JSON of a recently refreshed art of the same card.
   - `oldPng`: leave it out for a new card.
+  - `textFont` and `textScaleY`: the effect text size and vertical stretch,
+    the same as "Your font size" and "Your scaleY" in the editor. Set both or neither.
+    Use them when the automatic size adds a line with only one word,
+    or at most 6 characters (like "x 100."):
+    a slightly smaller font saves that line, and the stretch fills the box again.
+    Keep `textScaleY` at most 1.2, even when some vertical space remains.
+    The JSON does not store them.
 
   The script checks the whole plan first, and never overwrites a file.
   To redo a card, move its previous output files away first.
