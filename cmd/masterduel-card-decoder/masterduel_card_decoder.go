@@ -24,18 +24,16 @@ import (
 // Use UndefinedBattleStat for an ATK or DEF of "?", LinkNoDEF for the DEF of a Link monster.
 var (
 	confirmed = Filter{
-		Attributes: []konami.MonsterAttribute{konami.EARTH},
-		Frames:     []CardFrame{Link},
-		Types:      []konami.MonsterType{konami.Insect},
-		Levels:     []int{2},
-		DEFs:       []int{LinkNoDEF},
+		Frames:          []CardFrame{Effect},
+		FrameIsPendulum: No,
+		Types:           []konami.MonsterType{konami.Dragon},
+		Levels:          []int{7},
 	}
 	excluded = Filter{
-		Attributes: []konami.MonsterAttribute{konami.DARK, konami.LIGHT},
-		Frames:     []CardFrame{Effect},
-		Types:      []konami.MonsterType{konami.Spellcaster, konami.Cyberse},
-		ATKs:       []int{500, 2000, 1000},
-		DEFs:       []int{0},
+		Attributes: []konami.MonsterAttribute{konami.DARK, konami.LIGHT, konami.WIND, konami.EARTH},
+		Levels:     []int{8, 4, 3},
+		ATKs:       []int{3000, 1500, 500, 2600},
+		DEFs:       []int{2000, 1000, 1700, 1600},
 	}
 	// excludedCandidates drops cards the game lacks (usually new cards).
 	// The filter uses only the card ID key; the English name is for a human double check.
@@ -53,6 +51,7 @@ var (
 		23341: "Ars Magna the Corruption and the Purification", // 2026-07-18
 		23349: "The Great Gallant Bandit",                      // 2026-07-18
 		23546: "Sharna, the Blade of Raise Moon",               // 2026-09-05
+		23547: "Kulshe, the Beacon of Raise Moon",              // 2026-09-05
 		24304: "煉獄龍 オーガ・ドラグーン・零式",                              // 2026-12-19
 		24323: "四次元竜クレイデス",                                     // 2026-12-19
 	}
