@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1180" height="1720" viewBox="0 0 1180 1720">
+  <!-- Manga style card frame. The art opening (x 140, y 362, 900 x 900) is transparent:
+       every shape below is a ring that leaves it uncovered. -->
+  <g fill="#221816" fill-rule="evenodd">
+    <!-- black rings: card border, art frame outer line, art frame inner line -->
+    <path d="M0 0H1180V1720H0Z M40 40H1140V1680H40Z"/>
+    <path d="M118 340H1062V1284H118Z M126 348H1054V1276H126Z"/>
+    <path d="M136 358H1044V1266H136Z M140 362H1040V1262H140Z"/>
+  </g>
+  <g fill="#ffffff" fill-rule="evenodd">
+    <!-- white rings: card background, band between the two art frame lines -->
+    <path d="M40 40H1140V1680H40Z M118 340H1062V1284H118Z"/>
+    <path d="M126 348H1054V1276H126Z M136 358H1044V1266H136Z"/>
+  </g>
+  <g stroke="#221816" stroke-width="4">
+    <!-- diagonals joining the two art frame lines, both ends hidden under the lines -->
+    <path d="M124 346L138 360 M1056 346L1042 360 M124 1278L138 1264 M1056 1278L1042 1264"/>
+  </g>
+</svg>
